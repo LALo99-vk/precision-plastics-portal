@@ -6,14 +6,13 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
-import { supabase, QuotationDocument, QuotationInquiry, QuotationPdfLineItem } from '@/lib/supabase';
+import { supabase, QuotationDocument, QuotationPdfLineItem } from '@/lib/supabase';
 import { quotationTemplate } from '@/config/quotationTemplate';
 import { amountToWords } from '@/lib/amountToWords';
 
 export default function QuotationView() {
   const { token } = useParams<{ token: string }>();
   const [doc, setDoc] = useState<QuotationDocument | null>(null);
-  const [inquiry, setInquiry] = useState<QuotationInquiry | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [rejectMessage, setRejectMessage] = useState('');
@@ -30,7 +29,8 @@ export default function QuotationView() {
     if (token) fetchQuotationMeta(token);
   }, [token]);
 
-  // Step 1: fetch document + inquiry email (but don't expose details yet)
+  // Fetch the document by token. The customer identity needed for the email gate is
+  // stored on the document itself, so the public page never touches the internal inquiry row.
   const fetchQuotationMeta = async (t: string) => {
     try {
       const { data, error: fetchErr } = await supabase
@@ -40,16 +40,7 @@ export default function QuotationView() {
         .single();
       if (fetchErr || !data) { setError('Quotation not found or link is invalid.'); return; }
       setDoc(data);
-
-      const { data: inq } = await supabase
-        .from('quotation_inquiries')
-        .select('*')
-        .eq('id', data.inquiry_id)
-        .single();
-      if (inq) {
-        setCustomerEmail(inq.customer_email.toLowerCase().trim());
-        setInquiry(inq);
-      }
+      setCustomerEmail((data.customer_email || '').toLowerCase().trim());
     } catch {
       setError('Something went wrong.');
     } finally {
@@ -174,10 +165,10 @@ export default function QuotationView() {
             <Badge className={statusColors[doc.status] || 'bg-gray-400'}>{doc.status}</Badge>
           </div>
 
-          {inquiry && (
+          {(doc.customer_name || doc.customer_company) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm mb-6 pb-4 border-b">
-              <div><span className="text-gray-500 block text-xs uppercase tracking-wider mb-1">Customer</span>{inquiry.customer_name}</div>
-              <div><span className="text-gray-500 block text-xs uppercase tracking-wider mb-1">Company</span>{inquiry.customer_company}</div>
+              {doc.customer_name && <div><span className="text-gray-500 block text-xs uppercase tracking-wider mb-1">Customer</span>{doc.customer_name}</div>}
+              {doc.customer_company && <div><span className="text-gray-500 block text-xs uppercase tracking-wider mb-1">Company</span>{doc.customer_company}</div>}
               {doc.place_of_supply && <div><span className="text-gray-500 block text-xs uppercase tracking-wider mb-1">Place of Supply</span>{doc.place_of_supply}</div>}
               {doc.transport && <div><span className="text-gray-500 block text-xs uppercase tracking-wider mb-1">Transport</span>{doc.transport}</div>}
             </div>

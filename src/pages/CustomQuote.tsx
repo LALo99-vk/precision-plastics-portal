@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import Layout from '@/components/layout/Layout';
 import Breadcrumb from '@/components/navigation/Breadcrumb';
-import { supabase } from '@/lib/supabase';
+import { submitInquiry } from '@/lib/submitInquiry';
 import { toast } from 'sonner';
 
 export default function CustomQuote() {
@@ -41,49 +41,12 @@ export default function CustomQuote() {
     setIsSubmitting(true);
 
     try {
-      const { data: inquiry, error: inquiryError } = await supabase
-        .from('quotation_inquiries')
-        .insert([{
-          customer_name: formData.name,
-          customer_company: formData.company,
-          customer_email: formData.email,
-          customer_phone: formData.phone || null,
-          message: formData.message || null,
-          size_requirements: formData.size_requirements || null,
-          delivery_required: formData.delivery_required,
-          company_address: formData.company_address || null,
-          company_details: formData.company_details || null,
-          whatsapp_number: formData.whatsapp || null,
-          product_looking_for: formData.product_looking_for || null,
-        }])
-        .select()
-        .single();
+      const { inquiryNumber, attachmentsFailed } = await submitInquiry(formData, [], attachments);
 
-      if (inquiryError) throw inquiryError;
-      if (!inquiry) throw new Error('Failed to create inquiry');
-
-      if (attachments.length > 0) {
-        for (const file of attachments) {
-          const fileExt = file.name.split('.').pop();
-          const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-          const filePath = `inquiries/${inquiry.id}/${fileName}`;
-          const { error: uploadError } = await supabase.storage
-            .from('inquiry-attachments')
-            .upload(filePath, file);
-          if (uploadError) throw uploadError;
-          const { data: urlData } = supabase.storage.from('inquiry-attachments').getPublicUrl(filePath);
-          await supabase.from('inquiry_attachments').insert([{
-            inquiry_id: inquiry.id,
-            file_path: urlData.publicUrl,
-            bucket_name: 'inquiry-attachments',
-            file_name: file.name,
-            file_size: file.size,
-            file_type: file.type,
-          }]);
-        }
+      toast.success(`Request submitted. Inquiry #${inquiryNumber}. We'll send the quotation to your email/WhatsApp.`);
+      if (attachmentsFailed > 0) {
+        toast.warning(`${attachmentsFailed} attachment(s) could not be uploaded, but your request was received.`);
       }
-
-      toast.success(`Request submitted. Inquiry #${inquiry.inquiry_number}. We'll send the quotation to your email/WhatsApp.`);
       setFormData({
         name: '',
         company: '',

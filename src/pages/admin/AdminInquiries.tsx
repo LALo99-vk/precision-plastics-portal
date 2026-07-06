@@ -64,7 +64,7 @@ export default function AdminInquiries() {
   const [qfPlaceOfSupply, setQfPlaceOfSupply] = useState('');
   const [qfTransport, setQfTransport] = useState('');
   const [qfDelivery, setQfDelivery] = useState('READY STOCK');
-  const [qfRemark, setQfRemark] = useState(quotationTemplate.defaultRemark);
+  const [qfRemark, setQfRemark] = useState<string>(quotationTemplate.defaultRemark);
   const [qfLineItems, setQfLineItems] = useState<QuotationPdfLineItem[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedDocId, setGeneratedDocId] = useState<string | null>(null);
@@ -233,6 +233,9 @@ export default function AdminInquiries() {
       const { data: urlData } = supabase.storage.from('quotation-pdfs').getPublicUrl(filePath);
       const { data: doc, error: insertErr } = await supabase.from('quotation_documents').insert([{
         inquiry_id: selectedInquiry.id, token, proforma_number: qfProformaNo,
+        customer_name: selectedInquiry.customer_name,
+        customer_company: selectedInquiry.customer_company,
+        customer_email: selectedInquiry.customer_email,
         pdf_url: urlData.publicUrl, line_items: qfLineItems, subtotal: qfSubtotal,
         tax_amount: qfTaxAmount, delivery_charge: 0, total_amount: qfGrandTotal,
         remark: qfRemark, transport: qfTransport, po_number: qfPoNumber,
@@ -691,7 +694,7 @@ export default function AdminInquiries() {
 
         {/* Create Quotation Dialog */}
         <Dialog open={isQuotationDialogOpen} onOpenChange={setIsQuotationDialogOpen}>
-          <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto" aria-describedby="quotation-dialog-desc">
+          <DialogContent className="max-w-6xl w-[96vw] max-h-[90vh] overflow-y-auto" aria-describedby="quotation-dialog-desc">
             <DialogDescription id="quotation-dialog-desc" className="sr-only">Create proforma invoice</DialogDescription>
             <DialogHeader><DialogTitle>Create Proforma Invoice</DialogTitle></DialogHeader>
             <div className="space-y-5">
@@ -712,37 +715,37 @@ export default function AdminInquiries() {
                   </Button>
                 </div>
                 <div className="border rounded-lg overflow-x-auto">
-                  <Table>
+                  <Table className="[&_th]:px-2 [&_th]:h-9 [&_th]:text-xs [&_td]:px-2 [&_td]:py-2 [&_input]:h-9">
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="w-8">#</TableHead>
+                        <TableHead className="w-8 text-center">#</TableHead>
                         <TableHead>Description</TableHead>
-                        <TableHead>HSN</TableHead>
-                        <TableHead>Qty</TableHead>
-                        <TableHead>Unit</TableHead>
-                        <TableHead>Rate</TableHead>
-                        <TableHead>Disc%</TableHead>
-                        <TableHead>GST%</TableHead>
-                        <TableHead>Amount</TableHead>
-                        <TableHead className="w-8"></TableHead>
+                        <TableHead className="w-[84px]">HSN</TableHead>
+                        <TableHead className="w-[56px]">Qty</TableHead>
+                        <TableHead className="w-[72px]">Unit</TableHead>
+                        <TableHead className="w-[84px]">Rate</TableHead>
+                        <TableHead className="w-[60px]">Disc%</TableHead>
+                        <TableHead className="w-[60px]">GST%</TableHead>
+                        <TableHead className="w-[84px] text-right">Amount</TableHead>
+                        <TableHead className="w-9"></TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {qfLineItems.map((item, i) => (
                         <TableRow key={i}>
                           <TableCell className="text-center text-xs text-muted-foreground">{i + 1}</TableCell>
-                          <TableCell><Input value={item.description} onChange={(e) => updateLineItem(i, 'description', e.target.value)} className="min-w-[140px]" /></TableCell>
-                          <TableCell><Input value={item.hsn_code} onChange={(e) => updateLineItem(i, 'hsn_code', e.target.value)} className="w-24" /></TableCell>
-                          <TableCell><Input type="number" min={0} value={item.qty || ''} onChange={(e) => updateLineItem(i, 'qty', Number(e.target.value) || 0)} className="w-16" /></TableCell>
+                          <TableCell><Input value={item.description} onChange={(e) => updateLineItem(i, 'description', e.target.value)} className="min-w-[120px]" /></TableCell>
+                          <TableCell><Input value={item.hsn_code} onChange={(e) => updateLineItem(i, 'hsn_code', e.target.value)} className="w-full" /></TableCell>
+                          <TableCell><Input type="number" min={0} value={item.qty || ''} onChange={(e) => updateLineItem(i, 'qty', Number(e.target.value) || 0)} className="w-full px-2" /></TableCell>
                           <TableCell>
                             <Select value={item.unit} onValueChange={(v) => updateLineItem(i, 'unit', v)}>
-                              <SelectTrigger className="w-20"><SelectValue /></SelectTrigger>
+                              <SelectTrigger className="w-full px-2"><SelectValue /></SelectTrigger>
                               <SelectContent>{quotationTemplate.units.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
                             </Select>
                           </TableCell>
-                          <TableCell><Input type="number" min={0} step={0.01} value={item.rate || ''} onChange={(e) => updateLineItem(i, 'rate', Number(e.target.value) || 0)} className="w-24" /></TableCell>
-                          <TableCell><Input type="number" min={0} max={100} step={0.1} value={item.discount_percent || ''} onChange={(e) => updateLineItem(i, 'discount_percent', Number(e.target.value) || 0)} className="w-16" /></TableCell>
-                          <TableCell><Input type="number" min={0} max={100} step={0.1} value={item.gst_percent} onChange={(e) => updateLineItem(i, 'gst_percent', Number(e.target.value) || 0)} className="w-16" /></TableCell>
+                          <TableCell><Input type="number" min={0} step={0.01} value={item.rate || ''} onChange={(e) => updateLineItem(i, 'rate', Number(e.target.value) || 0)} className="w-full px-2" /></TableCell>
+                          <TableCell><Input type="number" min={0} max={100} step={0.1} value={item.discount_percent || ''} onChange={(e) => updateLineItem(i, 'discount_percent', Number(e.target.value) || 0)} className="w-full px-2" /></TableCell>
+                          <TableCell><Input type="number" min={0} max={100} step={0.1} value={item.gst_percent} onChange={(e) => updateLineItem(i, 'gst_percent', Number(e.target.value) || 0)} className="w-full px-2" /></TableCell>
                           <TableCell className="font-medium text-right whitespace-nowrap">₹{item.amount.toFixed(2)}</TableCell>
                           <TableCell>
                             {qfLineItems.length > 1 && (

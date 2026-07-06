@@ -31,6 +31,40 @@ async function fetchLogoBase64(): Promise<string | null> {
   }
 }
 
+/** Fetch a font file as raw base64 (no data: prefix) for jsPDF's addFileToVFS. */
+async function fetchFontBase64(path: string): Promise<string | null> {
+  try {
+    const res = await fetch(path);
+    if (!res.ok) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Registers the VINET display font (the same font the brand logo is built from)
+ * so the proforma header can render the company name in it. Returns the font
+ * family name to use for the company name, falling back to 'times' if it can't load.
+ */
+async function registerCompanyFont(doc: jsPDF): Promise<'VINET' | 'times'> {
+  try {
+    const fontData = await fetchFontBase64('/fonts/VINET.TTF');
+    if (!fontData) return 'times';
+    doc.addFileToVFS('VINET.ttf', fontData);
+    doc.addFont('VINET.ttf', 'VINET', 'normal');
+    return 'VINET';
+  } catch {
+    return 'times';
+  }
+}
+
 export async function generateQuotationPdf(
   inquiry: QuotationInquiry,
   formData: QuotationPdfFormData,
@@ -52,14 +86,27 @@ export async function generateQuotationPdf(
   const headerH = 32;
   drawRect(margin, y, contentW, headerH);
 
-  const logoData = await fetchLogoBase64();
+  const [logoData, companyFont] = await Promise.all([
+    fetchLogoBase64(),
+    registerCompanyFont(doc),
+  ]);
   if (logoData) {
     doc.addImage(logoData, 'PNG', margin + 2, y + 2, 26, 26);
   }
 
-  doc.setFontSize(18);
-  doc.setFont('times', 'bold');
-  doc.text(t.companyName, pageW / 2, y + 10, { align: 'center' });
+  // Company name in the VINET display font and brand blue (matches the trademark logo).
+  // Auto-fit the size so the wordmark never overruns the header, leaving room for the logo.
+  doc.setFont(companyFont, companyFont === 'VINET' ? 'normal' : 'bold');
+  doc.setTextColor(46, 58, 168); // brand blue #2E3AA8
+  const maxNameW = contentW - 64;
+  let nameSize = companyFont === 'VINET' ? 22 : 18;
+  doc.setFontSize(nameSize);
+  while (nameSize > 8 && doc.getTextWidth(t.companyName) > maxNameW) {
+    nameSize -= 0.5;
+    doc.setFontSize(nameSize);
+  }
+  doc.text(t.companyName, pageW / 2, y + 11, { align: 'center' });
+  doc.setTextColor(0, 0, 0); // reset to black for the rest of the document
 
   doc.setFontSize(8);
   doc.setFont('times', 'bold');
@@ -266,7 +313,7 @@ export async function generateQuotationPdf(
   doc.setFontSize(6.5);
   doc.setFont('helvetica', 'normal');
 
-  const bank = (b: typeof t.banks[0], bx: number) => {
+  const bank = (b: typeof t.banks[number], bx: number) => {
     let by = y + 5;
     doc.text(`Bank Name  : ${b.bankName}`, bx, by); by += 4;
     doc.text(`A/c. No.   : ${b.accountNo}`, bx, by); by += 4;

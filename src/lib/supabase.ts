@@ -144,6 +144,10 @@ export interface QuotationDocument {
   inquiry_id: string;
   token: string;
   proforma_number: string;
+  /** Customer identity snapshot, so the public quotation page never reads the internal inquiry row. */
+  customer_name?: string;
+  customer_company?: string;
+  customer_email?: string;
   pdf_url?: string;
   line_items: QuotationPdfLineItem[];
   subtotal: number;
