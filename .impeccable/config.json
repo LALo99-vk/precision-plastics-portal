@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/canon.html"
+        ],
+        "createdAt": "2026-12-01T18:09:27.839Z",
+        "reason": "agent: canon sketch deliberately shows the category-standard look (Inter) as the comparison card"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/model-pick.html"
+        ],
+        "createdAt": "2026-12-01T18:09:27.863Z",
+        "reason": "user picked this card (The Crest) on the decision page; warm letterhead ground is part of the chosen direction"
+      }
+    ]
+  }
+}

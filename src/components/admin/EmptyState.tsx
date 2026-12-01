@@ -1,4 +1,4 @@
-import { LucideIcon, PackageOpen } from 'lucide-react';
+import { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface EmptyStateProps {
@@ -8,18 +8,14 @@ interface EmptyStateProps {
   action?: { label: string; onClick: () => void };
 }
 
-export function EmptyState({ icon: Icon = PackageOpen, title, description, action }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-      <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mb-4">
-        <Icon className="w-7 h-7 text-muted-foreground" />
-      </div>
-      <h3 className="text-sm font-semibold text-foreground mb-1">{title}</h3>
-      {description && (
-        <p className="text-sm text-muted-foreground mb-5 max-w-xs">{description}</p>
-      )}
+    <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
+      {Icon && <Icon className="mb-4 h-7 w-7 text-crest-rule" strokeWidth={1.5} />}
+      <h3 className="text-[15px] font-semibold text-foreground">{title}</h3>
+      {description && <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action && (
-        <Button size="sm" onClick={action.onClick}>
+        <Button className="mt-5" onClick={action.onClick}>
           {action.label}
         </Button>
       )}

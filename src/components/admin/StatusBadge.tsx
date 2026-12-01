@@ -1,21 +1,35 @@
 import { cn } from '@/lib/utils';
 
-const STATUS_CONFIG: Record<string, { label: string; classes: string }> = {
-  draft:         { label: 'Draft',        classes: 'bg-gray-100 text-gray-700 border-gray-200' },
-  published:     { label: 'Published',    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  hidden:        { label: 'Hidden',       classes: 'bg-amber-50 text-amber-700 border-amber-200' },
-  discontinued:  { label: 'Discontinued', classes: 'bg-red-50 text-red-700 border-red-200' },
-  out_of_stock:  { label: 'Out of Stock', classes: 'bg-orange-50 text-orange-700 border-orange-200' },
-  archived:      { label: 'Archived',     classes: 'bg-gray-100 text-gray-500 border-gray-200' },
-  new:           { label: 'New',          classes: 'bg-blue-50 text-blue-700 border-blue-200' },
-  in_review:     { label: 'In Review',    classes: 'bg-purple-50 text-purple-700 border-purple-200' },
-  quoted:        { label: 'Quoted',       classes: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  closed:        { label: 'Closed',       classes: 'bg-gray-100 text-gray-600 border-gray-200' },
-  responded:     { label: 'Responded',    classes: 'bg-teal-50 text-teal-700 border-teal-200' },
-  sent:          { label: 'Sent',         classes: 'bg-blue-50 text-blue-700 border-blue-200' },
-  viewed:        { label: 'Viewed',       classes: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
-  accepted:      { label: 'Accepted',     classes: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  rejected:      { label: 'Rejected',     classes: 'bg-red-50 text-red-700 border-red-200' },
+type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'info' | 'gold';
+
+const TONES: Record<Tone, string> = {
+  neutral: 'bg-[#EEEBE4] text-[#4B4F63]',
+  good: 'bg-[#E2EEE5] text-[#22573A]',
+  warn: 'bg-[#F5EAD4] text-[#76500F]',
+  bad: 'bg-[#F4E1E3] text-[#7A1F2E]',
+  info: 'bg-[#E4E6F5] text-[#2A3488]',
+  gold: 'bg-[#F3EAD3] text-[#6E4F0F]',
+};
+
+const STATUS_CONFIG: Record<string, { label: string; tone: Tone }> = {
+  draft: { label: 'Draft', tone: 'neutral' },
+  published: { label: 'Published', tone: 'good' },
+  hidden: { label: 'Hidden', tone: 'warn' },
+  discontinued: { label: 'Discontinued', tone: 'bad' },
+  out_of_stock: { label: 'Out of stock', tone: 'warn' },
+  archived: { label: 'Archived', tone: 'neutral' },
+  new: { label: 'New', tone: 'info' },
+  in_review: { label: 'In review', tone: 'gold' },
+  quoted: { label: 'Quoted', tone: 'good' },
+  closed: { label: 'Closed', tone: 'neutral' },
+  responded: { label: 'Responded', tone: 'good' },
+  sent: { label: 'Sent', tone: 'info' },
+  viewed: { label: 'Viewed', tone: 'gold' },
+  accepted: { label: 'Accepted', tone: 'good' },
+  rejected: { label: 'Rejected', tone: 'bad' },
+  issued: { label: 'Issued', tone: 'info' },
+  paid: { label: 'Paid', tone: 'good' },
+  cancelled: { label: 'Cancelled', tone: 'bad' },
 };
 
 interface StatusBadgeProps {
@@ -24,15 +38,12 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
-  const config = STATUS_CONFIG[status] ?? {
-    label: status.replace(/_/g, ' '),
-    classes: 'bg-gray-100 text-gray-600 border-gray-200',
-  };
+  const config = STATUS_CONFIG[status] ?? { label: status.replace(/_/g, ' '), tone: 'neutral' as Tone };
   return (
     <span
       className={cn(
-        'inline-flex items-center px-2.5 py-1 rounded text-sm font-medium border whitespace-nowrap',
-        config.classes,
+        'inline-flex items-center whitespace-nowrap rounded-[2px] px-2 py-[3px] text-[12.5px] font-medium',
+        TONES[config.tone],
         className,
       )}
     >

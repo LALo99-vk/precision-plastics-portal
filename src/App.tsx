@@ -22,6 +22,8 @@ import AdminProducts from "./pages/admin/AdminProducts";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminInquiries from "./pages/admin/AdminInquiries";
 import AdminPriceList from "./pages/admin/AdminPriceList";
+import AdminInvoices from "./pages/admin/AdminInvoices";
+import AdminInvoiceEditor from "./pages/admin/AdminInvoiceEditor";
 import PriceList from "./pages/PriceList";
 import QuotationView from "./pages/QuotationView";
 import NotFound from "./pages/NotFound";
@@ -55,6 +57,9 @@ const App = () => (
             <Route path="/admin/categories" element={<AdminCategories />} />
             <Route path="/admin/inquiries" element={<AdminInquiries />} />
             <Route path="/admin/price-list" element={<AdminPriceList />} />
+            <Route path="/admin/invoices" element={<AdminInvoices />} />
+            <Route path="/admin/invoices/new" element={<AdminInvoiceEditor />} />
+            <Route path="/admin/invoices/:id" element={<AdminInvoiceEditor />} />
             <Route path="/quotation/:token" element={<QuotationView />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

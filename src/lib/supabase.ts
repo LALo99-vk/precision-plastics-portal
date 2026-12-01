@@ -169,6 +169,8 @@ export interface QuotationDocument {
 export interface QuotationPdfLineItem {
   description: string;
   hsn_code: string;
+  /** Piece count (Qty in Nos), for reference. */
+  pcs?: number;
   qty: number;
   unit: string;
   rate: number;

@@ -17,6 +17,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { PageHeader } from '@/components/admin/PageHeader';
+import { PRODUCT_CATEGORIES } from '@/data/productCategories';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { LoadingState } from '@/components/admin/LoadingState';
@@ -33,11 +34,7 @@ interface ProductWithImages extends Product {
 
 const ITEMS_PER_PAGE = 10;
 
-const CATEGORIES = [
-  'Laminated Sheets', 'Heat Resistant Rods', 'Acrylic Sheets', 'PVC Products',
-  'PVC Curtain Rolls', 'Polyurethane Cords', 'PVC Folding Bed Shoe Moulds',
-  'Acrylic Tubes', 'PTFE Bushes', 'PEEK Tubes', 'Stock Shapes', 'Sintered Plastics',
-];
+const CATEGORIES = PRODUCT_CATEGORIES;
 
 function getCategorySlug(name: string) {
   return name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');

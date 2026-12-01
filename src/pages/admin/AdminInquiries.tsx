@@ -22,11 +22,13 @@ import { PageHeader } from '@/components/admin/PageHeader';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { LoadingState } from '@/components/admin/LoadingState';
+import { ProductPicker, type PickerProduct } from '@/components/admin/ProductPicker';
 import {
   supabase, QuotationInquiry, QuotationItem, InquiryAttachment,
   InquiryHistory, ContactSubmission, QuotationDocument, QuotationPdfLineItem,
 } from '@/lib/supabase';
-import { generateQuotationPdf, downloadBlob, type QuotationPdfFormData } from '@/lib/generateQuotationPdf';
+import { generateQuotationPdf, downloadBlob, proformaToInvoice, type QuotationPdfFormData } from '@/lib/generateQuotationPdf';
+import { computeTotals, formatINR, GST_RATES, newCharge, TAX_MODE_LABEL, type InvoiceCharge, type TaxMode } from '@/lib/invoice';
 import { quotationTemplate } from '@/config/quotationTemplate';
 import { toast } from 'sonner';
 
@@ -66,11 +68,18 @@ export default function AdminInquiries() {
   const [qfDelivery, setQfDelivery] = useState('READY STOCK');
   const [qfRemark, setQfRemark] = useState<string>(quotationTemplate.defaultRemark);
   const [qfLineItems, setQfLineItems] = useState<QuotationPdfLineItem[]>([]);
+  const [qfTaxMode, setQfTaxMode] = useState<TaxMode>('cgst_sgst');
+  const [qfCharges, setQfCharges] = useState<InvoiceCharge[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedDocId, setGeneratedDocId] = useState<string | null>(null);
   const [generatedToken, setGeneratedToken] = useState<string | null>(null);
 
+  const [products, setProducts] = useState<PickerProduct[]>([]);
   useEffect(() => { fetchInquiries(); fetchContacts(); }, []);
+  useEffect(() => {
+    supabase.from('products').select('id, name, category').is('deleted_at', null).order('name')
+      .then(({ data }) => setProducts((data ?? []) as PickerProduct[]));
+  }, []);
   useEffect(() => { filterInquiries(); filterContacts(); }, [inquiries, contacts, searchQuery, statusFilter, dateFrom, dateTo]);
 
   const fetchInquiries = async () => {
@@ -181,6 +190,8 @@ export default function AdminInquiries() {
     setQfTransport('');
     setQfDelivery('READY STOCK');
     setQfRemark(quotationTemplate.defaultRemark);
+    setQfTaxMode('cgst_sgst');
+    setQfCharges([]);
     setGeneratedDocId(null);
     setGeneratedToken(null);
     const items: QuotationPdfLineItem[] = inquiryItems.map((item) => ({
@@ -188,7 +199,7 @@ export default function AdminInquiries() {
       unit: 'NOS', rate: 0, discount_percent: 0, gst_percent: 18, amount: 0,
     }));
     if (items.length === 0) {
-      items.push({ description: '', hsn_code: '', qty: 1, unit: 'NOS', rate: 0, discount_percent: 0, gst_percent: 18, amount: 0 });
+      items.push({ description: '', hsn_code: '', qty: 1, unit: 'MTR', rate: 0, discount_percent: 0, gst_percent: 18, amount: 0 });
     }
     setQfLineItems(items);
     setIsQuotationDialogOpen(true);
@@ -205,12 +216,18 @@ export default function AdminInquiries() {
     });
   };
 
-  const addLineItem = () => setQfLineItems((prev) => [...prev, { description: '', hsn_code: '', qty: 1, unit: 'NOS', rate: 0, discount_percent: 0, gst_percent: 18, amount: 0 }]);
+  const addLineItem = () => setQfLineItems((prev) => [...prev, { description: '', hsn_code: '', qty: 1, unit: 'MTR', rate: 0, discount_percent: 0, gst_percent: 18, amount: 0 }]);
   const removeLineItem = (index: number) => setQfLineItems((prev) => prev.filter((_, i) => i !== index));
 
-  const qfSubtotal = qfLineItems.reduce((s, it) => s + it.amount, 0);
-  const qfTaxAmount = qfLineItems.reduce((s, it) => s + it.amount * (it.gst_percent / 100), 0);
-  const qfGrandTotal = qfSubtotal + qfTaxAmount;
+  // Totals come from the same maths as the PDF, so the dialog and the paper always agree.
+  const qfFormData = (): QuotationPdfFormData => ({
+    proformaNumber: qfProformaNo, date: qfDate, poNumber: qfPoNumber,
+    placeOfSupply: qfPlaceOfSupply, transport: qfTransport, delivery: qfDelivery,
+    items: qfLineItems, remark: qfRemark, taxMode: qfTaxMode, charges: qfCharges,
+  });
+  const qfTotals = selectedInquiry ? computeTotals(proformaToInvoice(selectedInquiry, qfFormData())) : null;
+  const updateCharge = (id: string, patch: Partial<InvoiceCharge>) =>
+    setQfCharges((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
 
   const handleGeneratePdf = async () => {
     if (!selectedInquiry) return;
@@ -220,11 +237,8 @@ export default function AdminInquiries() {
     }
     setIsGenerating(true);
     try {
-      const formData: QuotationPdfFormData = {
-        proformaNumber: qfProformaNo, date: qfDate, poNumber: qfPoNumber,
-        placeOfSupply: qfPlaceOfSupply, transport: qfTransport, delivery: qfDelivery,
-        items: qfLineItems, remark: qfRemark,
-      };
+      const formData = qfFormData();
+      const totals = computeTotals(proformaToInvoice(selectedInquiry, formData));
       const blob = await generateQuotationPdf(selectedInquiry, formData);
       const token = generateToken();
       const filePath = `${selectedInquiry.id}/${token}.pdf`;
@@ -236,8 +250,8 @@ export default function AdminInquiries() {
         customer_name: selectedInquiry.customer_name,
         customer_company: selectedInquiry.customer_company,
         customer_email: selectedInquiry.customer_email,
-        pdf_url: urlData.publicUrl, line_items: qfLineItems, subtotal: qfSubtotal,
-        tax_amount: qfTaxAmount, delivery_charge: 0, total_amount: qfGrandTotal,
+        pdf_url: urlData.publicUrl, line_items: qfLineItems, subtotal: totals.itemsTotal,
+        tax_amount: totals.tax, delivery_charge: totals.chargesTotal, total_amount: totals.grand,
         remark: qfRemark, transport: qfTransport, po_number: qfPoNumber,
         place_of_supply: qfPlaceOfSupply, status: 'draft',
       }]).select().single();
@@ -416,7 +430,7 @@ export default function AdminInquiries() {
                     <TableBody>
                       {paginate(filteredInquiries, inqPage).map((inquiry) => (
                         <TableRow key={inquiry.id} className="hover:bg-muted/30 h-16">
-                          <TableCell className="font-mono text-sm text-muted-foreground py-3">
+                          <TableCell className="text-sm font-medium text-crest-maroon py-3">
                             {inquiry.inquiry_number}
                           </TableCell>
                           <TableCell className="font-semibold text-base py-3">{inquiry.customer_name}</TableCell>
@@ -442,7 +456,7 @@ export default function AdminInquiries() {
                                 <Eye className="w-4 h-4" />
                               </Button>
                               {inquiry.status === 'new' || inquiry.status === 'in_review' ? (
-                                <Button variant="ghost" size="icon" className="h-9 w-9 text-emerald-600 hover:text-emerald-700"
+                                <Button variant="ghost" size="icon" className="h-9 w-9 text-[#22573A] hover:text-[#22573A]"
                                   onClick={() => handleStatusChange(inquiry.id, 'quoted')} title="Mark as quoted">
                                   <CheckCircle className="w-4 h-4" />
                                 </Button>
@@ -504,7 +518,7 @@ export default function AdminInquiries() {
                           <TableCell>
                             <div className="flex items-center justify-end gap-1">
                               {contact.status === 'new' || contact.status === 'in_review' ? (
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-emerald-600 hover:text-emerald-700"
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-[#22573A] hover:text-[#22573A]"
                                   onClick={() => handleContactStatusChange(contact.id, 'responded')} title="Mark as responded">
                                   <CheckCircle className="w-3.5 h-3.5" />
                                 </Button>
@@ -635,7 +649,7 @@ export default function AdminInquiries() {
                       <div className="mt-2 space-y-2">
                         {inquiryDocuments.map((doc) => (
                           <div key={doc.id} className="flex flex-wrap items-center gap-2 p-3 border rounded bg-muted/20">
-                            <span className="font-mono text-sm font-medium">{doc.proforma_number}</span>
+                            <span className="text-sm font-semibold text-crest-maroon">{doc.proforma_number}</span>
                             <StatusBadge status={doc.status} />
                             <span className="text-xs text-muted-foreground">₹{Number(doc.total_amount).toFixed(2)}</span>
                             {doc.sent_at && <span className="text-xs text-muted-foreground">Sent: {formatDate(doc.sent_at)}</span>}
@@ -721,9 +735,10 @@ export default function AdminInquiries() {
                         <TableHead className="w-8 text-center">#</TableHead>
                         <TableHead>Description</TableHead>
                         <TableHead className="w-[84px]">HSN</TableHead>
-                        <TableHead className="w-[56px]">Qty</TableHead>
+                        <TableHead className="w-[64px]" title="Number of pieces, for reference">Qty in Nos</TableHead>
+                        <TableHead className="w-[64px]">Qty in unit</TableHead>
                         <TableHead className="w-[72px]">Unit</TableHead>
-                        <TableHead className="w-[84px]">Rate</TableHead>
+                        <TableHead className="w-[84px]">Rate per unit</TableHead>
                         <TableHead className="w-[60px]">Disc%</TableHead>
                         <TableHead className="w-[60px]">GST%</TableHead>
                         <TableHead className="w-[84px] text-right">Amount</TableHead>
@@ -734,8 +749,19 @@ export default function AdminInquiries() {
                       {qfLineItems.map((item, i) => (
                         <TableRow key={i}>
                           <TableCell className="text-center text-xs text-muted-foreground">{i + 1}</TableCell>
-                          <TableCell><Input value={item.description} onChange={(e) => updateLineItem(i, 'description', e.target.value)} className="min-w-[120px]" /></TableCell>
+                          <TableCell>
+                            <ProductPicker
+                              value={item.description}
+                              onChange={(d) => updateLineItem(i, 'description', d)}
+                              products={products}
+                              onCreated={(p) => setProducts((list) => [...list, p].sort((a, b) => a.name.localeCompare(b.name)))}
+                              placeholder="Search products"
+                              className="min-w-[180px] [&_input]:h-9"
+                              aria-label={`Item ${i + 1} product`}
+                            />
+                          </TableCell>
                           <TableCell><Input value={item.hsn_code} onChange={(e) => updateLineItem(i, 'hsn_code', e.target.value)} className="w-full" /></TableCell>
+                          <TableCell><Input type="number" min={0} step={1} value={item.pcs || ''} placeholder="—" onChange={(e) => updateLineItem(i, 'pcs', Number(e.target.value) || 0)} className="w-full px-2" aria-label={`Item ${i + 1} quantity in pieces`} /></TableCell>
                           <TableCell><Input type="number" min={0} value={item.qty || ''} onChange={(e) => updateLineItem(i, 'qty', Number(e.target.value) || 0)} className="w-full px-2" /></TableCell>
                           <TableCell>
                             <Select value={item.unit} onValueChange={(v) => updateLineItem(i, 'unit', v)}>
@@ -745,7 +771,11 @@ export default function AdminInquiries() {
                           </TableCell>
                           <TableCell><Input type="number" min={0} step={0.01} value={item.rate || ''} onChange={(e) => updateLineItem(i, 'rate', Number(e.target.value) || 0)} className="w-full px-2" /></TableCell>
                           <TableCell><Input type="number" min={0} max={100} step={0.1} value={item.discount_percent || ''} onChange={(e) => updateLineItem(i, 'discount_percent', Number(e.target.value) || 0)} className="w-full px-2" /></TableCell>
-                          <TableCell><Input type="number" min={0} max={100} step={0.1} value={item.gst_percent} onChange={(e) => updateLineItem(i, 'gst_percent', Number(e.target.value) || 0)} className="w-full px-2" /></TableCell>
+                          <TableCell>
+                            <select value={item.gst_percent} disabled={qfTaxMode === 'none'} onChange={(e) => updateLineItem(i, 'gst_percent', Number(e.target.value))} className="h-9 w-full rounded-md border border-input px-1.5 text-sm disabled:opacity-50" aria-label={`Item ${i + 1} GST rate`}>
+                              {GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}
+                            </select>
+                          </TableCell>
                           <TableCell className="font-medium text-right whitespace-nowrap">₹{item.amount.toFixed(2)}</TableCell>
                           <TableCell>
                             {qfLineItems.length > 1 && (
@@ -761,12 +791,63 @@ export default function AdminInquiries() {
                 </div>
               </div>
 
-              <div className="flex justify-end">
-                <div className="w-64 space-y-1 text-sm">
-                  <div className="flex justify-between"><span className="text-muted-foreground">Taxable Amount</span><span>₹{qfSubtotal.toFixed(2)}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">GST / IGST</span><span>₹{qfTaxAmount.toFixed(2)}</span></div>
-                  <div className="flex justify-between font-bold text-base border-t pt-2"><span>Grand Total</span><span>₹{qfGrandTotal.toFixed(2)}</span></div>
+              <div className="grid gap-6 md:grid-cols-2">
+                <div className="space-y-4">
+                  <div>
+                    <Label>Tax type</Label>
+                    <div className="mt-1.5 inline-flex rounded-[2px] border border-input bg-white p-0.5" role="radiogroup" aria-label="Tax type">
+                      {(['cgst_sgst', 'igst', 'none'] as TaxMode[]).map((m) => (
+                        <button key={m} type="button" role="radio" aria-checked={qfTaxMode === m} onClick={() => setQfTaxMode(m)}
+                          className={`rounded-[2px] px-3 py-1.5 text-sm ${qfTaxMode === m ? 'bg-crest-navy text-white' : 'text-muted-foreground hover:text-foreground'}`}>
+                          {TAX_MODE_LABEL[m]}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 text-[12.5px] text-muted-foreground">Karnataka customers: CGST + SGST. Other states: IGST.</p>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <Label>Other charges</Label>
+                      <Button type="button" variant="outline" size="sm" onClick={() => setQfCharges((p) => [...p, newCharge(p.length ? 'Freight' : 'P/F by Courier')])}>
+                        <Plus className="w-3 h-3 mr-1" />Add charge
+                      </Button>
+                    </div>
+                    {qfCharges.length === 0 ? (
+                      <p className="mt-1.5 text-[12.5px] text-muted-foreground">Packing &amp; forwarding, courier or freight. Taxed with the goods.</p>
+                    ) : (
+                      <div className="mt-2 space-y-2">
+                        {qfCharges.map((c) => (
+                          <div key={c.id} className="flex items-center gap-2">
+                            <Input value={c.label} onChange={(e) => updateCharge(c.id, { label: e.target.value })} className="h-9 flex-1" aria-label="Charge name" />
+                            <Input type="number" min={0} step="any" value={c.amount || ''} onChange={(e) => updateCharge(c.id, { amount: Number(e.target.value) || 0 })} className="h-9 w-24" placeholder="₹" aria-label={`${c.label} amount`} />
+                            <select value={c.gst} disabled={qfTaxMode === 'none'} onChange={(e) => updateCharge(c.id, { gst: Number(e.target.value) })} className="h-9 w-20 rounded-md border border-input px-1.5 text-sm disabled:opacity-50" aria-label={`${c.label} GST rate`}>
+                              {GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}
+                            </select>
+                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setQfCharges((p) => p.filter((x) => x.id !== c.id))} aria-label={`Remove ${c.label}`}>
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
+                {qfTotals && (
+                  <dl className="space-y-1.5 text-sm tabular-nums md:pl-8">
+                    <div className="flex justify-between"><dt className="text-muted-foreground">Items total</dt><dd>₹ {formatINR(qfTotals.itemsTotal)}</dd></div>
+                    {qfTotals.chargesTotal > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Charges</dt><dd>₹ {formatINR(qfTotals.chargesTotal)}</dd></div>}
+                    {qfTaxMode === 'cgst_sgst' && (<>
+                      <div className="flex justify-between"><dt className="text-muted-foreground">CGST</dt><dd>₹ {formatINR(qfTotals.cgst)}</dd></div>
+                      <div className="flex justify-between"><dt className="text-muted-foreground">SGST</dt><dd>₹ {formatINR(qfTotals.sgst)}</dd></div>
+                    </>)}
+                    {qfTaxMode === 'igst' && <div className="flex justify-between"><dt className="text-muted-foreground">IGST</dt><dd>₹ {formatINR(qfTotals.igst)}</dd></div>}
+                    {qfTotals.roundOff !== 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Round off</dt><dd>{qfTotals.roundOff > 0 ? '+' : '−'} {formatINR(Math.abs(qfTotals.roundOff))}</dd></div>}
+                    <div className="mt-2 flex items-baseline justify-between border-t-2 border-crest-rule pt-2">
+                      <dt className="font-semibold text-crest-navy">Grand total</dt>
+                      <dd className="text-xl font-semibold text-crest-gold">₹ {formatINR(qfTotals.grand)}</dd>
+                    </div>
+                  </dl>
+                )}
               </div>
 
               <div>

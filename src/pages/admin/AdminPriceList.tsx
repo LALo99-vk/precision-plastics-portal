@@ -320,8 +320,8 @@ export default function AdminPriceList() {
                   <li key={folder.id} className="flex items-center gap-3 px-5 py-4 hover:bg-muted/30 transition-colors">
                     <button type="button" onClick={() => { setCurrentFolderId(folder.id); setSearchQuery(''); }}
                       className="flex items-center gap-4 flex-1 text-left min-w-0 group">
-                      <div className="w-11 h-11 rounded-md bg-amber-50 flex items-center justify-center shrink-0">
-                        <FolderOpen className="w-6 h-6 text-amber-600" />
+                      <div className="w-11 h-11 rounded-md bg-[#F3EAD3] flex items-center justify-center shrink-0">
+                        <FolderOpen className="w-6 h-6 text-crest-gold" />
                       </div>
                       <div className="min-w-0">
                         <p className="text-base font-semibold text-foreground group-hover:text-primary truncate">{folder.title}</p>
@@ -348,8 +348,8 @@ export default function AdminPriceList() {
               {currentSheets.map((sheet) => (
                 <li key={sheet.id} className="flex items-center gap-3 px-5 py-4 hover:bg-muted/30 transition-colors">
                   <div className="flex items-center gap-4 flex-1 min-w-0">
-                    <div className="w-11 h-11 rounded-md bg-slate-50 flex items-center justify-center shrink-0">
-                      <FileText className="w-6 h-6 text-slate-500" />
+                    <div className="w-11 h-11 rounded-md bg-[#EEEBE4] flex items-center justify-center shrink-0">
+                      <FileText className="w-6 h-6 text-muted-foreground" />
                     </div>
                     <div className="min-w-0">
                       <p className="text-base font-semibold text-foreground truncate">{sheet.title}</p>

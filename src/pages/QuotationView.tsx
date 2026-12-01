@@ -83,6 +83,7 @@ export default function QuotationView() {
   const subtotal = Number(doc?.subtotal || 0);
   const taxAmount = Number(doc?.tax_amount || 0);
   const grandTotal = Number(doc?.total_amount || 0);
+  const charges = Number(doc?.delivery_charge || 0);
 
   const statusColors: Record<string, string> = { draft: 'bg-gray-400', sent: 'bg-blue-500', viewed: 'bg-yellow-500', accepted: 'bg-green-600', rejected: 'bg-red-500' };
 
@@ -228,7 +229,8 @@ export default function QuotationView() {
           {/* Totals */}
           <div className="flex justify-end mb-4">
             <div className="w-full sm:w-64 space-y-1 text-sm">
-              <div className="flex justify-between"><span className="text-gray-600">Taxable Amount</span><span>{subtotal.toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-gray-600">{charges > 0 ? 'Items Total' : 'Taxable Amount'}</span><span>{subtotal.toFixed(2)}</span></div>
+              {charges > 0 && <div className="flex justify-between"><span className="text-gray-600">P/F &amp; other charges</span><span>{charges.toFixed(2)}</span></div>}
               <div className="flex justify-between"><span className="text-gray-600">GST / IGST</span><span>{taxAmount.toFixed(2)}</span></div>
               <div className="flex justify-between font-bold text-lg border-t pt-2 mt-1"><span>Grand Total</span><span>{grandTotal.toFixed(2)}</span></div>
               <p className="text-xs text-gray-400 pt-1">{amountToWords(grandTotal)}</p>

@@ -14,6 +14,12 @@ export default {
     },
     extend: {
       colors: {
+        crest: {
+          navy: "hsl(var(--crest-navy, 231 50% 16%))",
+          maroon: "hsl(var(--crest-maroon, 351 59% 30%))",
+          gold: "hsl(var(--crest-gold, 40 74% 31%))",
+          rule: "hsl(var(--crest-gold-rule, 39 60% 45%))",
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
@@ -77,6 +83,8 @@ export default {
       fontFamily: {
         display: ['"Playfair Display"', 'Georgia', 'serif'],
         sans: ['Inter', 'system-ui', 'sans-serif'],
+        vinet: ['Vinet', 'Georgia', 'serif'],
+        admin: ['Archivo', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         lg: "var(--radius)",

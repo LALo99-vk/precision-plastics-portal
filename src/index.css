@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Inter:wght@300;400;500;600;700;800;900&family=Archivo:wght@400;500;600;700&display=swap');
 
 @font-face {
   font-family: 'Vinet';
@@ -292,3 +292,50 @@
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
 }
+
+
+/* ── Admin back office: "The Crest" world (navy, maroon, gold from the NK monogram) ── */
+@layer base {
+  .admin-theme {
+    --background: 43 27% 95%;        /* #F6F4EF letterhead ground */
+    --foreground: 231 50% 16%;       /* #141A3C crest navy */
+    --card: 0 0% 100%;
+    --card-foreground: 231 50% 16%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 231 50% 16%;
+    --primary: 234 57% 42%;          /* #2E3AA8 brand blue: actions */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 43 22% 91%;
+    --secondary-foreground: 231 50% 16%;
+    --muted: 43 22% 92%;
+    --muted-foreground: 231 12% 40%;
+    --accent: 43 25% 92%;
+    --accent-foreground: 231 50% 16%;
+    --destructive: 352 60% 36%;      /* maroon-red */
+    --destructive-foreground: 0 0% 100%;
+    --border: 44 19% 85%;            /* #E2DED3 hairline */
+    --input: 44 14% 78%;
+    --ring: 234 57% 42%;
+    --radius: 0.25rem;
+
+    --crest-navy: 231 50% 16%;
+    --crest-maroon: 351 59% 30%;     /* #7A1F2E serials & codes */
+    --crest-gold: 40 74% 31%;        /* #8A6314 money */
+    --crest-gold-rule: 39 60% 45%;   /* #B8892E rules */
+
+    font-family: 'Archivo', system-ui, sans-serif;
+    font-feature-settings: 'tnum' 1;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    accent-color: hsl(var(--primary));
+    caret-color: hsl(var(--primary));
+  }
+  .admin-theme ::selection { background: hsl(39 60% 45% / 0.28); color: hsl(var(--foreground)); }
+  .admin-theme :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+  .admin-theme * { scrollbar-color: hsl(44 14% 72%) transparent; scrollbar-width: thin; }
+  .admin-theme a { text-underline-offset: 3px; }
+  .admin-theme table { font-variant-numeric: tabular-nums; }
+}
+
+/* Fields sit white on white work surfaces. */
+.admin-theme :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not(:disabled) { background-color: #fff; }
